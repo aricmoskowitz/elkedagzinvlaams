@@ -255,7 +255,8 @@ function reportStatus(r) {
 }
 function saveReport(r, hash) {
   S.imports = S.imports || []; S.imports.push({h: hash, d: dateKey()}); if (S.imports.length > 300) S.imports.splice(0, S.imports.length - 300);
-  S.talks.unshift({id: uid('t'), src: 'claude', date: r.datum, modus: r.modus, title: r.onderwerp, q: r.plein, beurten: r.beurten, goal: r.doelBereikt, score: r.modus === 'opdracht' && gebruikScore(r) ? gebruikScore(r).score : undefined, good: r.samenvatting, tip: r.tip, msgs: []});
+  const talkId = uid('t'); FIX_NEW.forEach(id => { if (S.fix[id]) S.fix[id].talk = talkId; }); FIX_NEW = []; // 2.26
+  S.talks.unshift({id: talkId, src: 'claude', date: r.datum, modus: r.modus, title: r.onderwerp, q: r.plein, beurten: r.beurten, goal: r.doelBereikt, score: r.modus === 'opdracht' && gebruikScore(r) ? gebruikScore(r).score : undefined, good: r.samenvatting, tip: r.tip, msgs: []});
   if (S.talks.length > 120) S.talks.length = 120;
   if (r.tekst) S.log.unshift({id: uid('l'), date: r.datum, mode: r.modus, source: 'claude', bron: r.bron, text: r.tekst, status: 'done'});
   // 2.8: Gebruik keeps its best score from 80% (a legacy 1 = done before scores, shown as gedaan and worth 100%)

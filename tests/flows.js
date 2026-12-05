@@ -94,6 +94,14 @@ const fails = []; const ok = (cond, msg) => { if (!cond) fails.push(msg); consol
     const a = makeEx('c:fold:fix').prompt, b = makeEx('c:fnone:fix').prompt; delete S.fix.fold; delete S.fix.fnone; S.talks = keepT;
     return {a: /fixctx/.test(a) && a.includes(esc(sceneOf('u1q2').role)), b: !/fixctx/.test(b)}; });
   ok(oc.a && oc.b, 'an older mistake without context gets the scene of its opdracht (role and goal); none when nothing is known');
+  // 2.26: two opdrachten that day: the one on the mistake's plein, or none at all (never the wrong one); a mistake saved with a report keeps its conversation
+  const oc2 = await p.evaluate(() => { const keepT = S.talks.slice(); const ctx = q => esc(sceneOf(q).role);
+    S.talks.unshift({id: 't-a', src: 'claude', date: '2026-10-14', modus: 'opdracht', title: 'Planten kopen', q: 'u2q1', msgs: []}, {id: 't-b', src: 'claude', date: '2026-10-14', modus: 'opdracht', title: 'Afspreken', q: 'u2q2', msgs: []});
+    const mk = plan => ({wrong: 'Heb jij een zakje?', right: 'Hebt u een zakje?', why: 'x', type: 'word choice', src: 'opdracht', date: '2026-10-14', plan});
+    S.fix.f1 = mk('u27q1'); S.fix.f2 = mk('u2q1'); S.fix.f3 = {...mk('u27q1'), talk: 't-a'};
+    const r = {none: !/fixctx/.test(makeEx('c:f1:fix').prompt), plan: makeEx('c:f2:fix').prompt.includes(ctx('u2q1')) && !makeEx('c:f2:fix').prompt.includes(ctx('u2q2')), linked: makeEx('c:f3:fix').prompt.includes(ctx('u2q1'))};
+    ['f1', 'f2', 'f3'].forEach(k => delete S.fix[k]); S.talks = keepT; return r; });
+  ok(oc2.none && oc2.plan && oc2.linked, 'an older mistake never borrows the wrong conversation: two that day and none on its plein gives no situation (' + JSON.stringify(oc2) + ')');
   ok(await p.evaluate(() => nextStep('u1q1') === 'lees'), 'after Oefen the next guild house (and the cyclist) is Lees, not Luister');
 
   // Lees: five questions, 4 of 5 is gehaald, the speaker can stop the reading

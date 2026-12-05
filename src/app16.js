@@ -97,8 +97,13 @@ const shortDate = d => { const [y, m, dd] = String(d || '').split('-').map(Numbe
 // and what you meant. New reports carry it (context, meant); for an older one the conversation it came from gives what it can.
 function fixContext(f) {
   if (f.ctx || f.meant) return {ctx: f.ctx || '', meant: f.meant || ''};
+  // 2.26: only a conversation we are sure of: the one the mistake was saved with (f.talk), else the one of those days on
+  // the mistake's own plein, else the only one of those days. Two or more and none on its plein: no situation, because
+  // a wrong one (a friend, where jij is right) is worse than none.
   const day = d => Date.parse(d || '') || 0;
-  const t = (S.talks || []).filter(t => t.src === 'claude' && t.modus === f.src && day(t.date) <= day(f.date) && day(f.date) - day(t.date) <= 3 * 864e5).sort((a, b) => day(b.date) - day(a.date))[0];
+  const near = (S.talks || []).filter(t => t.src === 'claude' && t.modus === f.src && day(t.date) <= day(f.date) && day(f.date) - day(t.date) <= 3 * 864e5);
+  const linked = f.talk && (S.talks || []).find(t => t.id === f.talk);
+  const t = linked || near.find(t => t.q && t.q === f.plan) || (near.length === 1 ? near[0] : null);
   if (!t) return null;
   const sc = t.modus === 'opdracht' && t.q && PSQ[t.q] ? sceneOf(t.q) : null;
   if (sc && sc.role) return {ctx: `Je praat met ${sc.role}. Jouw opdracht: ${sc.goal}`, meant: ''};

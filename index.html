@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=Work+Sans:wght@400;500;600&family=Pixelify+Sans:wght@500;700&display=swap">
-<script>const APP_VERSION = "88ba956420";</script>
+<script>const APP_VERSION = "22623cdc9f";</script>
 <style>
 /* Colour has three jobs only:
    green  = you can tap this (filled = the one thing to do next)
@@ -3580,13 +3580,14 @@ function mineCountTown(u) {
 }
 
 /* ---------- corrections with a place ---------- */
+let FIX_NEW = []; // 2.26: the mistakes saved by this import, so saveReport can tie them to their conversation
 function addFix(c, src, plan) {
   if (!c || !c.wrong || !c.right || norm(c.wrong) === norm(c.right)) return;
   if (nameSlip(c.wrong, c.right)) return; // 2.7: a misheard name (op de meer → op de Meir) is no Dutch mistake
   const id = uid('f'); S.fix[id] = {wrong: String(c.wrong).slice(0, 240), right: String(c.right).slice(0, 240), why: String(c.why || '').slice(0, 300), type: c.type || '', src, date: dateKey(), plan: plan || null};
   if (c.ernst === 'klein') S.fix[id].ernst = 'klein'; // 2.25: still practised, it only weighs less in the Gebruik score
   if (c.context) S.fix[id].ctx = String(c.context).slice(0, 300); if (c.meant) S.fix[id].meant = String(c.meant).slice(0, 240); // 2.23: enough to answer it later
-  introduce('c:' + id + ':fix');
+  introduce('c:' + id + ':fix'); FIX_NEW.push(id);
 }
 /* ---------- the processing card, grouped by place in the plan ---------- */
 function openProc(o) {
@@ -3651,6 +3652,7 @@ function openProc(o) {
       ex.forEach((_, i) => introduce('e:' + id + '~' + i + ':tr'));
       return (created[key] = id);
     };
+    FIX_NEW = [];
     pc.forEach(i => { const c = o.corrections[i]; let plan = PSQ[c.plan] ? c.plan : null; if (!plan && c.newTopic && c.newTopic.title) plan = topicId(topicKey(c.newTopic)); addFix(c, o.src, plan); });
     const pw = pick('pw');
     if (pw.length) {
@@ -4470,7 +4472,8 @@ function reportStatus(r) {
 }
 function saveReport(r, hash) {
   S.imports = S.imports || []; S.imports.push({h: hash, d: dateKey()}); if (S.imports.length > 300) S.imports.splice(0, S.imports.length - 300);
-  S.talks.unshift({id: uid('t'), src: 'claude', date: r.datum, modus: r.modus, title: r.onderwerp, q: r.plein, beurten: r.beurten, goal: r.doelBereikt, score: r.modus === 'opdracht' && gebruikScore(r) ? gebruikScore(r).score : undefined, good: r.samenvatting, tip: r.tip, msgs: []});
+  const talkId = uid('t'); FIX_NEW.forEach(id => { if (S.fix[id]) S.fix[id].talk = talkId; }); FIX_NEW = []; // 2.26
+  S.talks.unshift({id: talkId, src: 'claude', date: r.datum, modus: r.modus, title: r.onderwerp, q: r.plein, beurten: r.beurten, goal: r.doelBereikt, score: r.modus === 'opdracht' && gebruikScore(r) ? gebruikScore(r).score : undefined, good: r.samenvatting, tip: r.tip, msgs: []});
   if (S.talks.length > 120) S.talks.length = 120;
   if (r.tekst) S.log.unshift({id: uid('l'), date: r.datum, mode: r.modus, source: 'claude', bron: r.bron, text: r.tekst, status: 'done'});
   // 2.8: Gebruik keeps its best score from 80% (a legacy 1 = done before scores, shown as gedaan and worth 100%)
@@ -5013,8 +5016,13 @@ const shortDate = d => { const [y, m, dd] = String(d || '').split('-').map(Numbe
 // and what you meant. New reports carry it (context, meant); for an older one the conversation it came from gives what it can.
 function fixContext(f) {
   if (f.ctx || f.meant) return {ctx: f.ctx || '', meant: f.meant || ''};
+  // 2.26: only a conversation we are sure of: the one the mistake was saved with (f.talk), else the one of those days on
+  // the mistake's own plein, else the only one of those days. Two or more and none on its plein: no situation, because
+  // a wrong one (a friend, where jij is right) is worse than none.
   const day = d => Date.parse(d || '') || 0;
-  const t = (S.talks || []).filter(t => t.src === 'claude' && t.modus === f.src && day(t.date) <= day(f.date) && day(f.date) - day(t.date) <= 3 * 864e5).sort((a, b) => day(b.date) - day(a.date))[0];
+  const near = (S.talks || []).filter(t => t.src === 'claude' && t.modus === f.src && day(t.date) <= day(f.date) && day(f.date) - day(t.date) <= 3 * 864e5);
+  const linked = f.talk && (S.talks || []).find(t => t.id === f.talk);
+  const t = linked || near.find(t => t.q && t.q === f.plan) || (near.length === 1 ? near[0] : null);
   if (!t) return null;
   const sc = t.modus === 'opdracht' && t.q && PSQ[t.q] ? sceneOf(t.q) : null;
   if (sc && sc.role) return {ctx: `Je praat met ${sc.role}. Jouw opdracht: ${sc.goal}`, meant: ''};
@@ -5653,6 +5661,8 @@ function vvAnswer(l, t, slot) {
   return {ans, accept: uniq([ans, ...also].map(norm))};
 }
 // the whole tense in one line, for the feedback
+// 2.27: what the verb means, Dutch first, below the forms (the user's request)
+const vvMeaning = l => l.d || l.en ? `<div class="small vvdef" style="margin-top:6px"><i class="verbword">${esc(l.w)}</i>: <span class="nl">${esc(l.d || '')}</span>${l.d && l.en ? ' · ' : ''}${l.en ? `<span data-en="English">${esc(l.en)}</span>` : ''}</div>` : '';
 function vvLine(l, t) {
   if (t === 'bevel') return `<i>${esc(vvAnswer(l, t, 'jij').ans)}!</i>`;
   return [['ik', 'ik'], ['jij', 'jij'], ['hij', 'hij'], ['wij', 'pl']].map(([p, s]) => `${p} <i>${esc(vvAnswer(l, t, s).ans)}</i>`).join(' · ');
@@ -5674,7 +5684,7 @@ function vervoegEx(key) {
   const [plab, slot] = pers; const {ans, accept} = vvAnswer(l, t, slot); const T = VV_TN[t]; const f = vForms(l);
   const who = t === 'bevel' ? '(<b>jij</b>)' : `<b>${esc(plab)}</b>`;
   const hint = t === 'volt' ? 'Typ het hulpwerkwoord en het deelwoord, bv. <i>heeft gewandeld</i>' : t === 'toek' ? 'Typ <i>zal/zult/zullen</i> + het werkwoord' : f.sep ? `Typ beide delen, bv. <i>bel op</i>` : '';
-  const why = `${VV_RULE[t]} ${t === 'nu' || t === 'bevel' ? stemNote(l) : kofschip(l) || (l.v.t === 's' ? 'Strong verb: the vowel changes; learn it by heart.' : '')}<div class="small" style="margin-top:6px"><b>${esc(T[1])}</b> · ${vvLine(l, t)}</div>`;
+  const why = `${VV_RULE[t]} ${t === 'nu' || t === 'bevel' ? stemNote(l) : kofschip(l) || (l.v.t === 's' ? 'Strong verb: the vowel changes; learn it by heart.' : '')}<div class="small" style="margin-top:6px"><b>${esc(T[1])}</b> · ${vvLine(l, t)}</div>${vvMeaning(l)}`;
   return {type: 'type', key, lex: l, label: 'vv', vv: slot, prompt: `<span class="nl">${who} · ${esc(T[1].toLowerCase())} · <i class="verbword">${esc(l.w)}</i></span>`,
     sub: `<span class="small">${esc(T[2])}${hint ? ' · ' + hint : ''}</span>`, answer: ans, accept, why, say: null, conjP: t === 'nu' ? slot : undefined};
 }
