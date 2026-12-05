@@ -48,13 +48,14 @@ function mineCountTown(u) {
 }
 
 /* ---------- corrections with a place ---------- */
+let FIX_NEW = []; // 2.26: the mistakes saved by this import, so saveReport can tie them to their conversation
 function addFix(c, src, plan) {
   if (!c || !c.wrong || !c.right || norm(c.wrong) === norm(c.right)) return;
   if (nameSlip(c.wrong, c.right)) return; // 2.7: a misheard name (op de meer → op de Meir) is no Dutch mistake
   const id = uid('f'); S.fix[id] = {wrong: String(c.wrong).slice(0, 240), right: String(c.right).slice(0, 240), why: String(c.why || '').slice(0, 300), type: c.type || '', src, date: dateKey(), plan: plan || null};
   if (c.ernst === 'klein') S.fix[id].ernst = 'klein'; // 2.25: still practised, it only weighs less in the Gebruik score
   if (c.context) S.fix[id].ctx = String(c.context).slice(0, 300); if (c.meant) S.fix[id].meant = String(c.meant).slice(0, 240); // 2.23: enough to answer it later
-  introduce('c:' + id + ':fix');
+  introduce('c:' + id + ':fix'); FIX_NEW.push(id);
 }
 /* ---------- the processing card, grouped by place in the plan ---------- */
 function openProc(o) {
@@ -119,6 +120,7 @@ function openProc(o) {
       ex.forEach((_, i) => introduce('e:' + id + '~' + i + ':tr'));
       return (created[key] = id);
     };
+    FIX_NEW = [];
     pc.forEach(i => { const c = o.corrections[i]; let plan = PSQ[c.plan] ? c.plan : null; if (!plan && c.newTopic && c.newTopic.title) plan = topicId(topicKey(c.newTopic)); addFix(c, o.src, plan); });
     const pw = pick('pw');
     if (pw.length) {
