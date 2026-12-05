@@ -144,7 +144,7 @@ const {openApp} = require('./page');
       const keep = SES; SES = {vx: {}}; let nv = 0;
       allWords().filter(l => l.v && vForms(l)).forEach(l => VV_TENSES.forEach(([t]) => { if (!vvApplies(l, t)) return;
         (t === 'bevel' ? [['jij', 'jij']] : VV_PERS).forEach(pp => { SES.vx = {['v:' + l.id + ':' + t]: pp}; const ex = vervoegEx('v:' + l.id + ':' + t); nv++;
-          if (!ex.answer || /undefined|null/.test(ex.answer) || !check(ex, ex.answer).ok) bad.push('Vervoeg ' + l.w + ' ' + t + ' ' + pp[0] + ': ' + ex.answer); }); }));
+          if (!ex.answer || /undefined|null/.test(ex.answer) || !check(ex, ex.answer).ok) bad.push('Vervoeg ' + l.w + ' ' + t + ' ' + pp[0] + ': ' + ex.answer); if ((l.d || l.en) && !(ex.why.includes('vvdef') && ex.why.includes(esc(l.d || l.en)))) bad.push('Vervoeg ' + l.w + ': the meaning is missing after the answer'); }); }));
       SES = keep; if (nv < 1000) bad.push('Vervoeg: only ' + nv + ' cards checked');
       if (keyValid('v:wandelen:nu')) bad.push('Vervoeg cards must stay out of Herhalen');
       const ks = vvKeys(); if (ks.length !== VV_ROUND || !ks.every(k => /^v:[^:]+:(nu|verl|volt|toek|bevel)$/.test(k))) bad.push('Vervoeg round: ' + ks.length + ' cards'); }

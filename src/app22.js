@@ -131,6 +131,8 @@ function vvAnswer(l, t, slot) {
   return {ans, accept: uniq([ans, ...also].map(norm))};
 }
 // the whole tense in one line, for the feedback
+// 2.27: what the verb means, Dutch first, below the forms (the user's request)
+const vvMeaning = l => l.d || l.en ? `<div class="small vvdef" style="margin-top:6px"><i class="verbword">${esc(l.w)}</i>: <span class="nl">${esc(l.d || '')}</span>${l.d && l.en ? ' · ' : ''}${l.en ? `<span data-en="English">${esc(l.en)}</span>` : ''}</div>` : '';
 function vvLine(l, t) {
   if (t === 'bevel') return `<i>${esc(vvAnswer(l, t, 'jij').ans)}!</i>`;
   return [['ik', 'ik'], ['jij', 'jij'], ['hij', 'hij'], ['wij', 'pl']].map(([p, s]) => `${p} <i>${esc(vvAnswer(l, t, s).ans)}</i>`).join(' · ');
@@ -152,7 +154,7 @@ function vervoegEx(key) {
   const [plab, slot] = pers; const {ans, accept} = vvAnswer(l, t, slot); const T = VV_TN[t]; const f = vForms(l);
   const who = t === 'bevel' ? '(<b>jij</b>)' : `<b>${esc(plab)}</b>`;
   const hint = t === 'volt' ? 'Typ het hulpwerkwoord en het deelwoord, bv. <i>heeft gewandeld</i>' : t === 'toek' ? 'Typ <i>zal/zult/zullen</i> + het werkwoord' : f.sep ? `Typ beide delen, bv. <i>bel op</i>` : '';
-  const why = `${VV_RULE[t]} ${t === 'nu' || t === 'bevel' ? stemNote(l) : kofschip(l) || (l.v.t === 's' ? 'Strong verb: the vowel changes; learn it by heart.' : '')}<div class="small" style="margin-top:6px"><b>${esc(T[1])}</b> · ${vvLine(l, t)}</div>`;
+  const why = `${VV_RULE[t]} ${t === 'nu' || t === 'bevel' ? stemNote(l) : kofschip(l) || (l.v.t === 's' ? 'Strong verb: the vowel changes; learn it by heart.' : '')}<div class="small" style="margin-top:6px"><b>${esc(T[1])}</b> · ${vvLine(l, t)}</div>${vvMeaning(l)}`;
   return {type: 'type', key, lex: l, label: 'vv', vv: slot, prompt: `<span class="nl">${who} · ${esc(T[1].toLowerCase())} · <i class="verbword">${esc(l.w)}</i></span>`,
     sub: `<span class="small">${esc(T[2])}${hint ? ' · ' + hint : ''}</span>`, answer: ans, accept, why, say: null, conjP: t === 'nu' ? slot : undefined};
 }
